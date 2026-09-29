@@ -180,6 +180,37 @@ function ellipsize(lines, limit) {
   return kept;
 }
 
+function ipv6OgSvg() {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}">
+  <rect width="${WIDTH}" height="${HEIGHT}" fill="${PAPER}"/>
+  <rect width="18" height="${HEIGHT}" fill="${ACCENT}"/>
+  <text x="80" y="72" font-family="${SERIF}" font-size="22" fill="${INK_SOFT}">onkarsawarna.dev</text>
+
+  <rect x="70" y="150" width="168" height="160" rx="10" fill="${PAPER_RAISED}" stroke="${ACCENT}" stroke-width="2.5"/>
+  <text x="154" y="210" text-anchor="middle" font-family="${SERIF}" font-size="24" fill="${INK}">phone</text>
+  <text x="154" y="248" text-anchor="middle" font-family="${MONO}" font-size="16" fill="${INK_SOFT}">opens the shop</text>
+  <text x="154" y="280" text-anchor="middle" font-family="${MONO}" font-size="16" fill="${INK_SOFT}">sneakers</text>
+
+  <path d="M238 190 H310" stroke="${ACCENT_WARM}" stroke-width="2.2"/>
+  <path d="M300 184 L312 190 L300 196" fill="none" stroke="${ACCENT_WARM}" stroke-width="2.2"/>
+  <path d="M238 270 H310" stroke="${ACCENT}" stroke-width="2.2"/>
+  <path d="M300 264 L312 270 L300 276" fill="none" stroke="${ACCENT}" stroke-width="2.2"/>
+
+  <rect x="316" y="118" width="280" height="130" rx="10" fill="${PAPER_RAISED}" stroke="${ACCENT_WARM}" stroke-width="2.5"/>
+  <text x="456" y="168" text-anchor="middle" font-family="${SERIF}" font-size="24" fill="${ACCENT_WARM}">IPv6 first</text>
+  <text x="456" y="206" text-anchor="middle" font-family="${MONO}" font-size="18" fill="${INK}">SYN</text>
+  <text x="456" y="234" text-anchor="middle" font-family="${SERIF}" font-size="18" fill="${ACCENT_WARM}">no reply</text>
+
+  <rect x="316" y="268" width="280" height="130" rx="10" fill="${PAPER_TINT}" stroke="${ACCENT}" stroke-width="2.5"/>
+  <text x="456" y="318" text-anchor="middle" font-family="${SERIF}" font-size="24" fill="${ACCENT}">then IPv4</text>
+  <text x="456" y="356" text-anchor="middle" font-family="${MONO}" font-size="18" fill="${INK}">SYN-ACK</text>
+  <text x="456" y="384" text-anchor="middle" font-family="${SERIF}" font-size="18" fill="${ACCENT}">GET is 40ms</text>
+
+  <text x="80" y="500" font-family="${SERIF}" font-size="28" fill="${INK}">IPv6 went first.</text>
+  <text x="80" y="542" font-family="${SERIF}" font-size="28" fill="${INK}">That wait is not the API.</text>
+</svg>`;
+}
+
 function lockSeatOgSvg() {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}">
   <rect width="${WIDTH}" height="${HEIGHT}" fill="${PAPER}"/>
@@ -325,9 +356,11 @@ for (const file of files) {
   const data = frontmatter(await readFile(join(postsDir, file), 'utf8'));
   const panel = PANELS[slug];
   const svg =
-    slug === 'two-passengers-one-seat'
-      ? lockSeatOgSvg()
-      : panel
+    slug === 'ipv6-went-first'
+      ? ipv6OgSvg()
+      : slug === 'two-passengers-one-seat'
+        ? lockSeatOgSvg()
+        : panel
         ? panelSvg(panel)
         : titleSvg({
             title: data.title ?? slug,
@@ -346,7 +379,7 @@ for (const file of files) {
 
   drawn += 1;
   console.log(
-    `og: ${slug}.png${slug === 'two-passengers-one-seat' ? '' : panel ? '' : ' (title card)'}`,
+    `og: ${slug}.png${slug === 'two-passengers-one-seat' || slug === 'ipv6-went-first' ? '' : panel ? '' : ' (title card)'}`,
   );
 }
 
