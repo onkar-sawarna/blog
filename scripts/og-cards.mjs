@@ -186,28 +186,33 @@ function ipv6OgSvg() {
   <rect width="18" height="${HEIGHT}" fill="${ACCENT}"/>
   <text x="80" y="72" font-family="${SERIF}" font-size="22" fill="${INK_SOFT}">onkarsawarna.dev</text>
 
-  <rect x="70" y="150" width="168" height="160" rx="10" fill="${PAPER_RAISED}" stroke="${ACCENT}" stroke-width="2.5"/>
-  <text x="154" y="210" text-anchor="middle" font-family="${SERIF}" font-size="24" fill="${INK}">phone</text>
-  <text x="154" y="248" text-anchor="middle" font-family="${MONO}" font-size="16" fill="${INK_SOFT}">opens the shop</text>
-  <text x="154" y="280" text-anchor="middle" font-family="${MONO}" font-size="16" fill="${INK_SOFT}">sneakers</text>
+  <rect x="80" y="140" width="200" height="200" rx="10" fill="${PAPER_RAISED}" stroke="${ACCENT}" stroke-width="2.5"/>
+  <text x="180" y="210" text-anchor="middle" font-family="${SERIF}" font-size="26" fill="${INK}">phone</text>
+  <text x="180" y="252" text-anchor="middle" font-family="${MONO}" font-size="17" fill="${INK_SOFT}">opens the shop</text>
+  <text x="180" y="288" text-anchor="middle" font-family="${MONO}" font-size="17" fill="${INK_SOFT}">sneakers</text>
 
-  <path d="M238 190 H310" stroke="${ACCENT_WARM}" stroke-width="2.2"/>
-  <path d="M300 184 L312 190 L300 196" fill="none" stroke="${ACCENT_WARM}" stroke-width="2.2"/>
-  <path d="M238 270 H310" stroke="${ACCENT}" stroke-width="2.2"/>
-  <path d="M300 264 L312 270 L300 276" fill="none" stroke="${ACCENT}" stroke-width="2.2"/>
+  <path d="M280 190 H360" stroke="${ACCENT_WARM}" stroke-width="2.2"/>
+  <path d="M348 184 L362 190 L348 196" fill="none" stroke="${ACCENT_WARM}" stroke-width="2.2"/>
+  <path d="M280 290 H360" stroke="${ACCENT}" stroke-width="2.2"/>
+  <path d="M348 284 L362 290 L348 296" fill="none" stroke="${ACCENT}" stroke-width="2.2"/>
 
-  <rect x="316" y="118" width="280" height="130" rx="10" fill="${PAPER_RAISED}" stroke="${ACCENT_WARM}" stroke-width="2.5"/>
-  <text x="456" y="168" text-anchor="middle" font-family="${SERIF}" font-size="24" fill="${ACCENT_WARM}">IPv6 first</text>
-  <text x="456" y="206" text-anchor="middle" font-family="${MONO}" font-size="18" fill="${INK}">SYN</text>
-  <text x="456" y="234" text-anchor="middle" font-family="${SERIF}" font-size="18" fill="${ACCENT_WARM}">no reply</text>
+  <rect x="366" y="108" width="340" height="150" rx="10" fill="${PAPER_RAISED}" stroke="${ACCENT_WARM}" stroke-width="2.5"/>
+  <text x="536" y="162" text-anchor="middle" font-family="${SERIF}" font-size="26" fill="${ACCENT_WARM}">IPv6 first</text>
+  <text x="536" y="202" text-anchor="middle" font-family="${MONO}" font-size="18" fill="${INK}">SYN</text>
+  <text x="536" y="234" text-anchor="middle" font-family="${SERIF}" font-size="18" fill="${ACCENT_WARM}">no reply</text>
 
-  <rect x="316" y="268" width="280" height="130" rx="10" fill="${PAPER_TINT}" stroke="${ACCENT}" stroke-width="2.5"/>
-  <text x="456" y="318" text-anchor="middle" font-family="${SERIF}" font-size="24" fill="${ACCENT}">then IPv4</text>
-  <text x="456" y="356" text-anchor="middle" font-family="${MONO}" font-size="18" fill="${INK}">SYN-ACK</text>
-  <text x="456" y="384" text-anchor="middle" font-family="${SERIF}" font-size="18" fill="${ACCENT}">GET is 40ms</text>
+  <rect x="366" y="282" width="340" height="150" rx="10" fill="${PAPER_TINT}" stroke="${ACCENT}" stroke-width="2.5"/>
+  <text x="536" y="336" text-anchor="middle" font-family="${SERIF}" font-size="26" fill="${ACCENT}">then IPv4</text>
+  <text x="536" y="376" text-anchor="middle" font-family="${MONO}" font-size="18" fill="${INK}">SYN-ACK</text>
+  <text x="536" y="408" text-anchor="middle" font-family="${SERIF}" font-size="18" fill="${ACCENT}">GET is 40ms</text>
 
-  <text x="80" y="500" font-family="${SERIF}" font-size="28" fill="${INK}">IPv6 went first.</text>
-  <text x="80" y="542" font-family="${SERIF}" font-size="28" fill="${INK}">That wait is not the API.</text>
+  <rect x="740" y="168" width="380" height="200" rx="10" fill="${PAPER_RAISED}" stroke="${ACCENT}" stroke-width="2.5"/>
+  <text x="930" y="240" text-anchor="middle" font-family="${SERIF}" font-size="26" fill="${INK}">API</text>
+  <text x="930" y="286" text-anchor="middle" font-family="Georgia, serif" font-size="18" fill="${INK_SOFT}">fast, once it arrives</text>
+  <path d="M706 357 H736" stroke="${ACCENT}" stroke-width="2.2"/>
+  <path d="M724 351 L738 357 L724 363" fill="none" stroke="${ACCENT}" stroke-width="2.2"/>
+
+  <text x="80" y="520" font-family="${SERIF}" font-size="30" fill="${INK}">IPv6 went first. That wait is not the API.</text>
 </svg>`;
 }
 
@@ -369,13 +374,14 @@ for (const file of files) {
             pubDate: monthYear(data.pubDate),
           });
 
-  await sharp(Buffer.from(svg))
-    .png()
-    .composite([
+  const pipeline = sharp(Buffer.from(svg)).png();
+  if (slug !== 'ipv6-went-first') {
+    pipeline.composite([
       { input: face, left: FACE_LEFT, top: FACE_TOP },
       { input: ring, left: FACE_LEFT, top: FACE_TOP },
-    ])
-    .toFile(target);
+    ]);
+  }
+  await pipeline.toFile(target);
 
   drawn += 1;
   console.log(
