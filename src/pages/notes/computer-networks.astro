@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import PageHero from '../../components/PageHero.astro';
+import NoteCoupon from '../../components/NoteCoupon.astro';
 import { NOTES } from '../../config';
 
 const note = NOTES.find((n) => n.id === 'computer-networks');
@@ -74,6 +75,7 @@ const pages = note?.pages ?? 20;
       <p>The rest is in the file.</p>
       <a class="buy" href={buy}>Buy the PDF, {price}</a>
       <a class="back" href="/notes">All notes</a>
+      {note?.id && <NoteCoupon noteId={note.id} />}
     </div>
   </article>
 </BaseLayout>

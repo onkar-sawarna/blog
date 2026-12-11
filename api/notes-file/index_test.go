@@ -19,6 +19,40 @@ func TestExtractPayID(t *testing.T) {
 	}
 }
 
+func TestHandlerCouponUnlocks(t *testing.T) {
+	t.Setenv("NOTES_COUPONS", "FRIEND=*")
+	t.Setenv("NOTES_PDF_PATH", filepathJoinNotes(t))
+	req := httptest.NewRequest(http.MethodGet, "/api/notes-file?coupon=friend&id=computer-networks", nil)
+	rec := httptest.NewRecorder()
+	Handler(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("code %d body %s", rec.Code, rec.Body.String())
+	}
+	if rec.Header().Get("Content-Type") != "application/pdf" {
+		t.Fatalf("ctype %s", rec.Header().Get("Content-Type"))
+	}
+}
+
+func TestHandlerCouponHalfOffDoesNotUnlock(t *testing.T) {
+	t.Setenv("NOTES_COUPONS", "ONKAR_50=*:50")
+	req := httptest.NewRequest(http.MethodGet, "/api/notes-file?coupon=onkar_50&id=computer-networks", nil)
+	rec := httptest.NewRecorder()
+	Handler(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("code %d body %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestHandlerCouponWrongNote(t *testing.T) {
+	t.Setenv("NOTES_COUPONS", "NET=computer-networks")
+	req := httptest.NewRequest(http.MethodGet, "/api/notes-file?coupon=NET&id=objects-as-they-show-up-in-a-request", nil)
+	rec := httptest.NewRecorder()
+	Handler(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("code %d body %s", rec.Code, rec.Body.String())
+	}
+}
+
 func TestHandlerRejectsBadSignature(t *testing.T) {
 	t.Setenv("RAZORPAY_KEY_SECRET", "test-secret")
 	t.Setenv("NOTES_PDF_KEY", "00")

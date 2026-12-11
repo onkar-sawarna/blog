@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/onkar-sawarna/blog/lib/notescoupon"
 	"github.com/onkar-sawarna/blog/lib/notepdf"
 	"github.com/onkar-sawarna/blog/lib/notespec"
 	"github.com/onkar-sawarna/blog/lib/rzpsig"
@@ -34,17 +35,22 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 	status := strings.TrimSpace(q.Get("razorpay_payment_link_status"))
 	payID := extractPayID(q.Get("razorpay_payment_id"))
 	sig := strings.TrimSpace(q.Get("razorpay_signature"))
+	noteID := strings.TrimSpace(q.Get("id"))
+	coupon := strings.TrimSpace(q.Get("coupon"))
+	description := ""
 
-	secret := env("RAZORPAY_KEY_SECRET")
-	if secret == "" {
-		http.Error(w, "Download is not configured", http.StatusServiceUnavailable)
+	ok := coupon != "" && noteID != "" && notescoupon.Unlocks(env("NOTES_COUPONS"), coupon, noteID)
+	if coupon != "" && !ok {
+		http.Error(w, "That code does not unlock this note", http.StatusForbidden)
 		return
 	}
 
-	ok := false
-	noteID := strings.TrimSpace(q.Get("id"))
-	description := ""
-	if status == "paid" && sig != "" && payID != "" {
+	secret := env("RAZORPAY_KEY_SECRET")
+	if !ok && secret == "" {
+		http.Error(w, "Download is not configured", http.StatusServiceUnavailable)
+		return
+	}
+	if !ok && status == "paid" && sig != "" && payID != "" {
 		payload := rzpsig.PaymentLinkPayload(linkID, ref, status, payID)
 		if rzpsig.Verify(payload, sig, secret) {
 			ok = true

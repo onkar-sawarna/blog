@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/onkar-sawarna/blog/lib/notescoupon"
 	"github.com/onkar-sawarna/blog/lib/notespec"
 )
 
@@ -45,8 +46,25 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 	}
 	ref := spec.RefPrefix + hex.EncodeToString(nonce)
 
+	coupon := strings.TrimSpace(r.URL.Query().Get("coupon"))
+	amt := amountPaise(spec)
+	if coupon != "" {
+		off, ok := notescoupon.Off(env("NOTES_COUPONS"), coupon, spec.ID)
+		if !ok {
+			http.Error(w, "That code does not unlock this note", http.StatusForbidden)
+			return
+		}
+		if off >= 100 {
+			q := r.URL.Query()
+			q.Set("id", spec.ID)
+			http.Redirect(w, r, "/api/notes-file?"+q.Encode(), http.StatusFound)
+			return
+		}
+		amt = notescoupon.PayPaise(amt, off)
+	}
+
 	body, _ := json.Marshal(map[string]any{
-		"amount":          amountPaise(spec),
+		"amount":          amt,
 		"currency":        "INR",
 		"accept_partial":  false,
 		"description":     spec.Title,

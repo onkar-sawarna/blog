@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PageHero from '../components/PageHero.astro';
+import NoteCoupon from '../components/NoteCoupon.astro';
 import { NOTES, SOCIALS } from '../config';
 
 const mail = SOCIALS.find((s) => s.href.startsWith('mailto:'))?.href.replace('mailto:', '')
@@ -23,7 +24,7 @@ function discountLabel(was?: string, price?: string) {
   description="Longer notes than the blog. One subject, my models. After you pay, the file downloads."
 >
   <PageHero eyebrow="Notes" title="Same models as the posts, written so you can sit with one subject.">
-    <p class="hero-dek">You pay. The next page downloads the file.</p>
+    <p class="hero-dek">You pay, or you enter a code. The next page downloads the file.</p>
   </PageHero>
 
   <section class="notes">
@@ -67,6 +68,7 @@ function discountLabel(was?: string, price?: string) {
                     {paid ? 'Buy' : 'Email to buy'}
                   </a>
                 </div>
+                <NoteCoupon noteId={note.id} />
               </div>
             </li>
           );

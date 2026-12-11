@@ -99,7 +99,7 @@ Locally, `npm run dev` starts the Go API next to Astro. If Redis env vars are mi
 
 ## Paid notes
 
-The PDFs are not in `public/`. Encrypted copies live under `api/notes-file/*.pdf.enc`. After checkout, Razorpay redirects to `/notes/thanks`. That page calls `/api/notes-file` with the signed query. The function checks the HMAC, picks the note from the payment, decrypts, and streams the file.
+The PDFs are not in `public/`. Encrypted copies live under `api/notes-file/*.pdf.enc`. After checkout, Razorpay redirects to `/notes/thanks`. That page calls `/api/notes-file` with the signed query. The function checks the HMAC, picks the note from the payment, decrypts, and streams the file. A coupon on `/notes` hits the same download with `NOTES_COUPONS`.
 
 On Vercel set:
 
@@ -108,6 +108,7 @@ RAZORPAY_KEY_SECRET=
 NOTES_PDF_KEY=
 NOTES_PAYMENT_LINK_ID=
 NOTES_REFERENCE_ID=note-computer-networks
+NOTES_COUPONS=ONKAR_50=*:50,ONKAR_100=*:100
 ```
 
 `NOTES_PDF_KEY` is in local `.env` after `go run ./cmd/encrypt-note`. Paste the same value on Vercel. The payment link must use callback `https://www.onkarsawarna.dev/notes/thanks` (`go run ./cmd/razorpay-link`, then put `buyUrl` in `src/config.ts`). A dashboard link that does not redirect cannot deliver the file.

@@ -1,0 +1,145 @@
+---
+interface Props {
+  noteId: string;
+}
+const { noteId } = Astro.props;
+---
+<form class="note-coupon" data-note-id={noteId}>
+  <label class="visually-hidden" for={`coupon-${noteId}`}>Coupon code</label>
+  <input
+    id={`coupon-${noteId}`}
+    name="coupon"
+    type="text"
+    autocomplete="off"
+    spellcheck="false"
+    placeholder="Code"
+  />
+  <button type="submit">Use code</button>
+  <p class="note-coupon-msg" hidden></p>
+</form>
+
+<script>
+  if (!document.documentElement.dataset.noteCouponBound) {
+    document.documentElement.dataset.noteCouponBound = '1';
+    document.addEventListener('submit', (event) => {
+      const form = event.target;
+      if (!(form instanceof HTMLFormElement) || !form.classList.contains('note-coupon')) return;
+      event.preventDefault();
+      const id = form.dataset.noteId ?? '';
+      const input = form.querySelector('input');
+      const msg = form.querySelector('.note-coupon-msg');
+      const code = input instanceof HTMLInputElement ? input.value.trim() : '';
+      if (!id || !code) return;
+
+      const look =
+        '/api/notes-coupon?code=' + encodeURIComponent(code) + '&id=' + encodeURIComponent(id);
+      const file =
+        '/api/notes-file?coupon=' + encodeURIComponent(code) + '&id=' + encodeURIComponent(id);
+      const buy =
+        '/api/notes-buy?id=' + encodeURIComponent(id) + '&coupon=' + encodeURIComponent(code);
+
+      function setMsg(text: string, ok = false) {
+        if (!(msg instanceof HTMLElement)) return;
+        msg.hidden = false;
+        msg.textContent = text;
+        msg.classList.toggle('is-ok', ok);
+      }
+
+      setMsg('Checking the code.', true);
+      fetch(look)
+        .then(async (res) => {
+          if (!res.ok) {
+            setMsg('That code does not unlock this note.');
+            return;
+          }
+          const got = (await res.json()) as { ok?: boolean; off?: number };
+          if (!got.ok) {
+            setMsg('That code does not unlock this note.');
+            return;
+          }
+          if ((got.off ?? 0) >= 100) {
+            setMsg('Getting the file.', true);
+            const fileRes = await fetch(file);
+            if (!fileRes.ok) {
+              setMsg((await fileRes.text()).trim() || 'The file did not start.');
+              return;
+            }
+            const blob = await fileRes.blob();
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            const disp = fileRes.headers.get('Content-Disposition') ?? '';
+            const named = /filename="([^"]+)"/.exec(disp);
+            a.download = named?.[1] ?? 'note.pdf';
+            a.click();
+            setMsg('The file is ready.', true);
+            return;
+          }
+          setMsg(`${got.off}% off. Opening checkout.`, true);
+          location.href = buy;
+        })
+        .catch(() => {
+          setMsg('The file did not start.');
+        });
+    });
+  }
+</script>
+
+<style>
+  .note-coupon {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem 0.55rem;
+    margin-top: 0.85rem;
+  }
+  .note-coupon input {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    width: 11rem;
+    padding: 0.44rem 0.55rem;
+    border: 1px solid var(--rule);
+    border-radius: 2px;
+    background: var(--paper-raised);
+    color: var(--ink);
+  }
+  .note-coupon button {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--accent);
+    background: transparent;
+    border: 1px solid var(--accent);
+    border-radius: 2px;
+    padding: 0.48rem 0.85rem;
+    cursor: pointer;
+  }
+  .note-coupon button:hover {
+    color: var(--paper);
+    background: var(--accent);
+  }
+  .note-coupon-msg {
+    flex: 1 1 100%;
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--accent-warm);
+  }
+  .note-coupon-msg.is-ok {
+    color: var(--accent);
+  }
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+</style>
