@@ -37,6 +37,7 @@ const {
 const preloadFonts = [displayFont, bodyFont, monoFont];
 const path = Astro.url.pathname;
 const onWriting = path === '/' || path.startsWith('/blog');
+const onPlay = path.startsWith('/play');
 const onAbout = path.startsWith('/about');
 const onNotes = path.startsWith('/notes');
 const onStudy = path.startsWith('/study');
@@ -141,6 +142,7 @@ const jsonLd = type === 'article' && published
       <div class="masthead-tools">
         <nav class="site-nav" aria-label="Primary">
           <a href="/" aria-current={onWriting ? 'page' : undefined}>Writing</a>
+          <a href="/play" aria-current={onPlay ? 'page' : undefined}>Play</a>
           <a href="/study" aria-current={onStudy ? 'page' : undefined}>Study</a>
           <a href="/notes" aria-current={onNotes ? 'page' : undefined}>Notes</a>
           <a href="/about" aria-current={onAbout ? 'page' : undefined}>About</a>
@@ -320,8 +322,10 @@ const jsonLd = type === 'article' && published
     }
     .site-nav {
       flex: 1;
-      justify-content: space-between;
-      gap: 0.25rem;
+      flex-wrap: wrap;
+      justify-content: flex-start;
+      column-gap: 0.85rem;
+      row-gap: 0;
     }
     .site-nav a {
       padding: 0.7rem 0.15rem;

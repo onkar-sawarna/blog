@@ -17,6 +17,14 @@ const posts = await publishedPosts();
   </PageHero>
 
   <section class="index">
+    <a class="play-row" href="/play">
+      <p class="play-kicker">Play</p>
+      <p class="play-copy">
+        <span class="play-title">Three lanes.</span>
+        Place the checkouts. Keep one buyer's order, or keep the lanes even.
+      </p>
+      <span class="play-go">Play the sale</span>
+    </a>
     <TagStrip />
     <PostList posts={posts} />
   </section>
@@ -37,7 +45,55 @@ const posts = await publishedPosts();
     padding: 1.25rem var(--gutter) 5rem;
   }
 
+  .play-row {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+    gap: 0.75rem 1rem;
+    align-items: center;
+    text-decoration: none;
+    color: inherit;
+    border: 1px solid var(--rule);
+    background: var(--paper-raised);
+    padding: 0.9rem 1rem;
+    margin-bottom: 1.75rem;
+  }
+
+  .play-row:hover {
+    color: inherit;
+    border-color: var(--accent);
+  }
+
+  .play-kicker,
+  .play-go {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0;
+  }
+
+  .play-copy {
+    margin: 0;
+    color: var(--ink-soft);
+  }
+
+  .play-title {
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-weight: 600;
+  }
+
+  .play-row:hover .play-go {
+    color: var(--accent-warm);
+  }
+
   @media (max-width: 40rem) {
     .index { padding: 0 var(--gutter) 3.5rem; }
+    .play-row {
+      grid-template-columns: 1fr;
+      gap: 0.3rem;
+      margin-top: 1.25rem;
+    }
   }
 </style>
