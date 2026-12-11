@@ -1,649 +1,266 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import PageHero from '../components/PageHero.astro';
-
-const lanes = [0, 1, 2];
 ---
 <BaseLayout
-  title="Three lanes"
-  description="Place checkouts on three lanes. Same buyer stays in order only on a shared lane. The festival will not let you keep that and even lanes."
+  title="Drift"
+  description="Hold to steer into the circles. A chain scores more. Diamonds end the run."
 >
-  <PageHero eyebrow="Play" title="Three lanes.">
-    <p class="hero-dek">
-      A checkout has to land on a lane. Same buyer, same lane, is the only order you get.
-      Spread the buyers when one lane would take the whole sale. Press 1, 2, or 3.
-    </p>
-  </PageHero>
-
   <section class="play">
-    <div class="board" data-lanes>
-      <header class="sale-head">
-        <p class="kicker" id="sale-kicker"></p>
-        <h2 id="sale-title"></h2>
-        <p class="setup" id="sale-setup"></p>
+    <div class="drift" data-drift>
+      <header class="bar">
+        <h1>Drift</h1>
+        <p class="scoreline">
+          <span id="drift-score">0</span>
+          <span id="drift-combo" class="combo"></span>
+        </p>
+        <p id="drift-best" class="best">Best 0</p>
       </header>
-
-      <div class="queue-block">
-        <p class="kicker">This sale</p>
-        <ol class="queue" id="queue" aria-label="Checkouts in this sale"></ol>
+      <div class="chain" id="drift-chain" hidden>
+        <span class="chain-fill"></span>
       </div>
 
-      <div class="now" id="now">
-        <p class="kicker" id="now-kicker">Next checkout</p>
-        <p class="now-user" id="now-user"></p>
-        <p class="now-item" id="now-item"></p>
-        <p class="progress" id="progress"></p>
+      <div class="stage">
+        <canvas id="drift-field" aria-label="Play field"></canvas>
+        <div class="veil" id="drift-veil">
+          <p class="veil-score" id="drift-veil-score" hidden></p>
+          <p class="veil-line" id="drift-veil-line">Hold to steer into the circles.</p>
+          <button type="button" class="go" id="drift-go">Start</button>
+        </div>
       </div>
 
-      <div class="lanes" role="group" aria-label="Lanes">
-        {lanes.map((lane) => (
-          <div class="lane" data-lane={lane}>
-            <button type="button" class="lane-place" id={`lane-btn-${lane}`} aria-keyshortcuts={String(lane + 1)}>
-              <span>Lane {lane + 1}</span>
-              <kbd>{lane + 1}</kbd>
-              <span class="lane-count" data-count>0</span>
-            </button>
-            <ol class="lane-events" data-events></ol>
-          </div>
-        ))}
-      </div>
-
-      <p class="status" id="status" aria-live="polite">Press 1, 2, or 3.</p>
-
-      <div class="search">
-        <p class="kicker">One order search can print</p>
-        <ol class="chips" id="search-line" hidden></ol>
-        <p class="note" id="search-note"></p>
-        <p class="rule">
-          Search reads the lightest lane first. If two lanes are the same length, the earlier one goes first.
-          Events on one lane stay in the order you placed them. A buyer on two lanes can come out backwards.
-        </p>
-      </div>
-
-      <div class="actions">
-        <button type="button" class="btn btn-quiet" id="undo">Undo</button>
-        <button type="button" class="btn btn-quiet" id="restart">Restart this sale</button>
-      </div>
-
-      <div class="reading" id="reading" hidden>
-        <h2 id="reading-title" tabindex="-1"></h2>
-        <p id="reading-detail"></p>
-        <p class="afterword" id="afterword" hidden>
-          A key is this choice made in advance. The client hashes the user id and keeps the remainder after dividing by three.
-          That remainder is the lane. Same buyer, same lane, every checkout. The sale is written up in
-          <a href="/blog/i-thought-kafka-kept-the-order-i-published/">I thought Kafka kept the order I published</a>.
-        </p>
-        <button type="button" class="btn btn-primary" id="next-sale">Next sale</button>
-      </div>
+      <p class="hint">Circles chain if you catch the next one in time. Diamonds end the run. Arrow keys work too.</p>
+      <p class="live" id="drift-live" aria-live="polite"></p>
     </div>
   </section>
 </BaseLayout>
 
 <script>
-  import {
-    SALES,
-    invertedUsers,
-    itemLabel,
-    placeAll,
-    readingFor,
-    searchNote,
-    searchOrder,
-    splitUsers,
-    type Placed,
-  } from '../lib/lanes';
+  import { mountDrift } from '../lib/drift';
 
-  const root = document.querySelector<HTMLElement>('[data-lanes]');
-  if (root && root.dataset.bound !== '1') {
-    root.dataset.bound = '1';
-
-    const kicker = document.getElementById('sale-kicker');
-    const title = document.getElementById('sale-title');
-    const setup = document.getElementById('sale-setup');
-    const queue = document.getElementById('queue');
-    const now = document.getElementById('now');
-    const nowKicker = document.getElementById('now-kicker');
-    const nowUser = document.getElementById('now-user');
-    const nowItem = document.getElementById('now-item');
-    const progress = document.getElementById('progress');
-    const status = document.getElementById('status');
-    const searchLine = document.getElementById('search-line');
-    const searchNoteEl = document.getElementById('search-note');
-    const undoBtn = document.getElementById('undo');
-    const restartBtn = document.getElementById('restart');
-    const reading = document.getElementById('reading');
-    const readingTitle = document.getElementById('reading-title');
-    const readingDetail = document.getElementById('reading-detail');
-    const afterword = document.getElementById('afterword');
-    const nextBtn = document.getElementById('next-sale');
-    const laneEls = Array.from(root.querySelectorAll<HTMLElement>('[data-lane]'));
-
-    let saleIndex = 0;
-    let choices: number[] = [];
-    let focusReading = false;
-
-    const sale = () => SALES[saleIndex];
-    const done = () => choices.length >= sale().events.length;
-
-    const chip = (event: Placed, bad: boolean) => {
-      const li = document.createElement('li');
-      li.className = bad ? 'chip bad' : 'chip';
-      li.textContent = itemLabel(event);
-      return li;
-    };
-
-    const render = () => {
-      const current = sale();
-      const lanes = placeAll(current.events, choices);
-      const order = searchOrder(lanes);
-      const split = new Set(splitUsers(lanes));
-      const inverted = new Set(invertedUsers(order));
-      const finished = done();
-
-      if (kicker) kicker.textContent = current.kicker;
-      if (title) title.textContent = current.title;
-      if (setup) setup.textContent = current.setup;
-
-      if (queue) {
-        queue.replaceChildren();
-        current.events.forEach((event, index) => {
-          const li = document.createElement('li');
-          li.textContent = itemLabel(event);
-          if (index < choices.length) li.className = 'done';
-          else if (index === choices.length) {
-            li.className = 'now';
-            li.setAttribute('aria-current', 'step');
-          }
-          queue.append(li);
-        });
-      }
-
-      const next = current.events[choices.length];
-      if (now) now.hidden = finished || !next;
-      if (next && nowKicker && nowUser && nowItem && progress) {
-        nowKicker.textContent = 'Next checkout';
-        nowUser.textContent = next.user;
-        nowItem.textContent = next.item;
-        progress.textContent = `${choices.length + 1} of ${current.events.length}`;
-      }
-
-      laneEls.forEach((laneEl) => {
-        const index = Number(laneEl.dataset.lane);
-        const lane = lanes[index] ?? [];
-        const button = laneEl.querySelector('button');
-        const list = laneEl.querySelector('[data-events]');
-        const count = laneEl.querySelector('[data-count]');
-        const hasSplit = lane.some((event) => split.has(event.user));
-        laneEl.classList.toggle('has-split', hasSplit);
-        laneEl.classList.toggle('is-open', !finished);
-        if (button) {
-          button.disabled = finished;
-          button.setAttribute(
-            'aria-label',
-            finished
-              ? `Lane ${index + 1}, ${lane.length} checkouts`
-              : `Place on lane ${index + 1}. ${lane.length} so far`,
-          );
-        }
-        if (count) count.textContent = String(lane.length);
-        if (list) {
-          list.replaceChildren();
-          for (const event of lane) {
-            const li = document.createElement('li');
-            li.className = split.has(event.user) ? 'event split' : 'event';
-            const who = document.createElement('span');
-            who.className = 'who';
-            who.textContent = event.user;
-            const what = document.createElement('span');
-            what.textContent = event.item;
-            li.append(who, what);
-            list.append(li);
-          }
-        }
+  const root = document.querySelector<HTMLElement>('[data-drift]');
+  if (root) {
+    const previous = (root as HTMLElement & { __driftStop?: () => void }).__driftStop;
+    previous?.();
+    const canvas = document.getElementById('drift-field');
+    const score = document.getElementById('drift-score');
+    const combo = document.getElementById('drift-combo');
+    const chain = document.getElementById('drift-chain');
+    const best = document.getElementById('drift-best');
+    const veil = document.getElementById('drift-veil');
+    const veilScore = document.getElementById('drift-veil-score');
+    const veilLine = document.getElementById('drift-veil-line');
+    const go = document.getElementById('drift-go');
+    const live = document.getElementById('drift-live');
+    if (
+      canvas instanceof HTMLCanvasElement &&
+      score &&
+      combo &&
+      chain &&
+      best &&
+      veil &&
+      veilScore &&
+      veilLine &&
+      go instanceof HTMLButtonElement &&
+      live
+    ) {
+      (root as HTMLElement & { __driftStop?: () => void }).__driftStop = mountDrift({
+        root,
+        canvas,
+        score,
+        combo,
+        chain,
+        best,
+        veil,
+        veilScore,
+        veilLine,
+        go,
+        live,
       });
-
-      if (searchLine) {
-        searchLine.replaceChildren(...order.map((event) => chip(event, inverted.has(event.user))));
-        searchLine.hidden = order.length === 0;
-      }
-      if (searchNoteEl) searchNoteEl.textContent = searchNote(order);
-
-      if (undoBtn instanceof HTMLButtonElement) undoBtn.disabled = choices.length === 0;
-
-      if (reading && readingTitle && readingDetail && nextBtn && afterword) {
-        if (finished) {
-          const result = readingFor(current, lanes);
-          reading.hidden = false;
-          readingTitle.textContent = result.title;
-          readingDetail.textContent = result.detail;
-          const last = saleIndex === SALES.length - 1;
-          afterword.hidden = !last;
-          nextBtn.textContent = last ? 'Run the sales again' : 'Next sale';
-          if (focusReading) {
-            focusReading = false;
-            readingTitle.focus();
-          }
-        } else {
-          reading.hidden = true;
-          afterword.hidden = true;
-        }
-      }
-    };
-
-    const place = (lane: number) => {
-      if (done()) return;
-      if (lane !== 0 && lane !== 1 && lane !== 2) return;
-      const event = sale().events[choices.length];
-      choices.push(lane);
-      const lanes = placeAll(sale().events, choices);
-      const split = splitUsers(lanes);
-      if (status && event) {
-        status.textContent = split.includes(event.user)
-          ? `${event.user} is on more than one lane.`
-          : `Placed ${itemLabel(event)} on lane ${lane + 1}.`;
-      }
-      focusReading = done();
-      render();
-    };
-
-    const undo = () => {
-      if (choices.length === 0) return;
-      choices.pop();
-      if (status) status.textContent = 'Undid the last checkout.';
-      focusReading = false;
-      render();
-    };
-
-    const restart = () => {
-      choices = [];
-      if (status) status.textContent = 'Sale restarted.';
-      focusReading = false;
-      render();
-      document.getElementById('lane-btn-0')?.focus();
-    };
-
-    const nextSale = () => {
-      saleIndex = saleIndex < SALES.length - 1 ? saleIndex + 1 : 0;
-      choices = [];
-      if (status) status.textContent = 'Press 1, 2, or 3.';
-      focusReading = false;
-      render();
-      document.getElementById('lane-btn-0')?.focus();
-    };
-
-    laneEls.forEach((laneEl) => {
-      laneEl.addEventListener('click', (event) => {
-        const target = event.target;
-        if (target instanceof HTMLButtonElement && target.disabled) return;
-        const lane = Number(laneEl.dataset.lane);
-        place(lane);
-      });
-    });
-
-    undoBtn?.addEventListener('click', undo);
-    restartBtn?.addEventListener('click', restart);
-    nextBtn?.addEventListener('click', nextSale);
-
-    document.addEventListener('keydown', (event) => {
-      if (event.repeat) return;
-      const target = event.target;
-      if (
-        target instanceof HTMLElement &&
-        (target.isContentEditable ||
-          target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT')
-      ) {
-        return;
-      }
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z' && !event.shiftKey) {
-        event.preventDefault();
-        undo();
-        return;
-      }
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (event.key === '1' || event.key === '2' || event.key === '3') {
-        event.preventDefault();
-        place(Number(event.key) - 1);
-      }
-    });
-
-    render();
+    }
   }
 </script>
 
 <style>
-  .hero-dek {
-    font-size: 1.15rem;
-    line-height: 1.55;
-    color: var(--ink-soft);
-    max-width: 38rem;
-    margin: 1.2rem 0 0;
-  }
-
   .play {
     max-width: var(--shell);
     margin-inline: auto;
-    padding: 1.5rem var(--gutter) 4rem;
+    padding: 1.25rem var(--gutter) 4rem;
   }
 
-  .kicker {
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--accent);
-    margin: 0 0 0.45rem;
-  }
-
-  .sale-head h2 {
-    font-size: clamp(1.45rem, 3vw, 1.85rem);
-    margin-bottom: 0.45rem;
-  }
-
-  .setup,
-  .note,
-  .rule,
-  .reading p,
-  .status {
-    color: var(--ink-soft);
-    margin: 0;
-  }
-
-  .setup {
-    max-width: 40rem;
-  }
-
-  .queue-block {
-    margin-top: 1.5rem;
-  }
-
-  .board :global(.queue),
-  .board :global(.chips) {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-
-  .board :global(.queue li),
-  .board :global(.chip) {
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    line-height: 1.4;
-    padding: 0.28rem 0.5rem;
-    border: 1px solid var(--rule);
-    border-radius: 2px;
-    background: var(--paper-raised);
-    color: var(--ink);
-  }
-
-  .board :global(.queue li.done) {
-    opacity: 0.38;
-  }
-
-  .board :global(.queue li.now) {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-
-  .board :global(.chip.bad) {
-    border-color: var(--accent-warm);
-    color: var(--accent-warm);
-  }
-
-  .now {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.35rem 1rem;
-    margin: 1rem 0 0.85rem;
-    padding: 0.85rem 1rem;
-    background: var(--paper-raised);
-    border: 1px solid var(--accent);
-    border-radius: 3px;
-  }
-
-  .now .kicker {
-    width: 100%;
-    margin-bottom: 0;
-  }
-
-  .now-user {
-    font-family: var(--font-mono);
-    font-size: 1.35rem;
-    margin: 0;
-  }
-
-  .now-item {
-    font-family: var(--font-display);
-    font-size: 1.55rem;
-    font-weight: 600;
-    letter-spacing: -0.02em;
-    margin: 0;
-  }
-
-  .progress {
-    margin: 0 0 0 auto;
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    color: var(--ink-soft);
-  }
-
-  .lanes {
+  .bar {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: 1fr auto 1fr;
+    align-items: baseline;
     gap: 0.75rem;
   }
 
-  .lane {
-    display: flex;
-    flex-direction: column;
-    min-height: 13rem;
-    background: var(--paper-raised);
-    border: 1px solid var(--rule);
-    border-radius: 3px;
+  .bar h1 {
+    margin: 0;
+    font-size: clamp(1.7rem, 3vw, 2.1rem);
   }
 
-  .lane.is-open {
-    cursor: pointer;
+  .scoreline {
+    margin: 0;
+    text-align: center;
+    font-family: var(--font-display);
+    font-size: clamp(1.8rem, 4vw, 2.4rem);
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
   }
 
-  .lane.has-split {
-    border-color: var(--accent-warm);
-  }
-
-  .lane-place {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
+  .combo {
+    margin-left: 0.35rem;
     font-family: var(--font-mono);
-    font-size: 0.72rem;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: var(--ink);
-    background: transparent;
-    border: 0;
-    border-bottom: 1px solid var(--rule);
-    padding: 0.7rem 0.75rem;
-    cursor: pointer;
-    text-align: left;
-  }
-
-  .lane-place kbd {
-    font-family: var(--font-mono);
-    font-size: 0.68rem;
-    border: 1px solid var(--rule);
-    border-radius: 2px;
-    padding: 0.05rem 0.35rem;
-    background: var(--paper);
-  }
-
-  .lane-count {
-    margin-left: auto;
-    color: var(--ink-soft);
-  }
-
-  .lane.is-open:hover .lane-place,
-  .lane-place:hover {
+    font-size: 0.85rem;
+    letter-spacing: 0.04em;
     color: var(--accent);
   }
 
-  .lane-place:disabled {
-    cursor: default;
+  .best {
+    margin: 0;
+    justify-self: end;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
     color: var(--ink-soft);
   }
 
-  .lane-events {
-    list-style: none;
-    margin: 0;
-    padding: 0.35rem 0.75rem 0.85rem;
-    flex: 1;
+  .chain {
+    height: 3px;
+    margin: 0.55rem 0 0.75rem;
+    background: var(--rule);
+    border-radius: 2px;
+    overflow: hidden;
   }
 
-  .board :global(.event) {
-    display: flex;
-    justify-content: space-between;
-    gap: 0.4rem;
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    padding: 0.38rem 0;
-    border-bottom: 1px solid var(--rule);
+  .chain[hidden] {
+    display: none;
   }
 
-  .board :global(.event.split) {
-    color: var(--accent-warm);
-    box-shadow: inset 2px 0 0 var(--accent-warm);
-    padding-left: 0.4rem;
+  .chain-fill {
+    display: block;
+    height: 100%;
+    width: 100%;
+    background: var(--accent);
+    transform-origin: left center;
+    transform: scaleX(var(--chain, 0));
   }
 
-  .board :global(.who) {
-    font-weight: 600;
-  }
-
-  .status {
-    min-height: 1.4em;
+  .stage {
+    position: relative;
+    height: min(68vh, 36rem);
+    min-height: 22rem;
     margin-top: 0.85rem;
-    font-family: var(--font-mono);
-    font-size: 0.78rem;
+    background: var(--paper-raised);
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    overflow: hidden;
+    touch-action: none;
+    user-select: none;
   }
 
-  .search {
-    margin-top: 1.25rem;
-    padding-top: 1.15rem;
-    border-top: 1px solid var(--rule);
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: crosshair;
   }
 
-  .note {
-    margin-top: 0.7rem;
-  }
-
-  .rule {
-    margin-top: 0.45rem;
-    max-width: 40rem;
-    font-size: 0.98rem;
-  }
-
-  .actions {
+  .veil {
+    position: absolute;
+    inset: 0;
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-top: 1rem;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.7rem;
+    padding: 1.25rem;
+    text-align: center;
+    background: color-mix(in srgb, var(--paper) 62%, transparent);
+    cursor: pointer;
   }
 
-  .btn {
+  .veil[hidden] {
+    display: none;
+  }
+
+  .veil-score {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(3.2rem, 8vw, 4.5rem);
+    font-weight: 650;
+    letter-spacing: -0.04em;
+    line-height: 0.95;
+  }
+
+  .veil-line {
+    margin: 0;
+    max-width: 22rem;
+    color: var(--ink-soft);
+  }
+
+  .go {
     font-family: var(--font-mono);
     font-size: 0.78rem;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
-    border-radius: 3px;
-    padding: 0.65rem 1rem;
-    cursor: pointer;
-    min-height: 2.75rem;
-  }
-
-  .btn:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-  }
-
-  .btn-primary {
+    letter-spacing: 0.05em;
     color: var(--paper);
     background: var(--accent);
     border: 1px solid var(--accent);
+    border-radius: 3px;
+    padding: 0.7rem 1.15rem;
+    min-height: 2.75rem;
+    cursor: pointer;
   }
 
-  .btn-primary:hover {
+  .go:hover {
     background: var(--accent-warm);
     border-color: var(--accent-warm);
   }
 
-  .btn-quiet {
-    color: var(--ink);
-    background: transparent;
-    border: 1px solid var(--rule);
+  .hint {
+    margin: 0.8rem 0 0;
+    color: var(--ink-soft);
+    max-width: 38rem;
   }
 
-  .btn-quiet:hover {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-
-  .reading {
-    margin-top: 1.35rem;
-    padding: 1.2rem 1.25rem 1.3rem;
-    background: var(--paper-tint);
-    border: 1px solid var(--rule-tint);
-    border-radius: 3px;
-  }
-
-  .reading h2 {
-    font-size: clamp(1.35rem, 2.5vw, 1.7rem);
-    max-width: 28ch;
-  }
-
-  .reading p {
-    max-width: 40rem;
-    margin-top: 0.65rem;
-  }
-
-  .reading .btn {
-    margin-top: 1rem;
-  }
-
-  .afterword a {
-    color: var(--accent-mid);
+  .live {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
 
   @media (max-width: 40rem) {
     .play {
-      padding-top: 1.15rem;
+      padding-top: 1rem;
     }
 
-    .now-item {
-      font-size: 1.35rem;
+    .bar {
+      grid-template-columns: 1fr auto;
+      grid-template-areas:
+        'title best'
+        'score score';
     }
 
-    .progress {
-      margin-left: 0;
+    .bar h1 { grid-area: title; }
+    .best { grid-area: best; }
+    .scoreline {
+      grid-area: score;
+      text-align: left;
+      margin-top: 0.2rem;
     }
 
-    .lanes {
-      gap: 0.45rem;
-    }
-
-    .lane {
-      min-height: 11rem;
-    }
-
-    .lane-place {
-      padding-inline: 0.45rem;
-    }
-
-    .lane-place kbd {
-      display: none;
+    .stage {
+      height: 68vh;
+      min-height: 20rem;
     }
   }
 </style>

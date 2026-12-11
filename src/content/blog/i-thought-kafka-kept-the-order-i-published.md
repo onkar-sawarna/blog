@@ -127,6 +127,4 @@ I still pick a key so coarse that one lane burns while two idle. I still add a f
 
 The other half of this checkout is what happens when search and the counter share a queue instead of a log. I wrote that [separately](/blog/sns-sqs-vs-kafka/).
 
-The board for this sale is [three lanes](/play). Same checkouts, and you pick the lane.
-
 If this is useful, wrong, or incomplete, write to me.
