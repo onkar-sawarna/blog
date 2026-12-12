@@ -32,6 +32,17 @@ func TestOff(t *testing.T) {
 	}
 }
 
+func TestOffDefaultWhenEnvEmpty(t *testing.T) {
+	off, ok := Off("", "onkar_100", "computer-networks")
+	if !ok || off != 100 {
+		t.Fatalf("free code got %d %v", off, ok)
+	}
+	off, ok = Off("", "onkar_50", "objects-as-they-show-up-in-a-request")
+	if !ok || off != 50 {
+		t.Fatalf("half off got %d %v", off, ok)
+	}
+}
+
 func TestPayPaise(t *testing.T) {
 	if PayPaise(4900, 50) != 2450 {
 		t.Fatalf("half of 49 rupees")

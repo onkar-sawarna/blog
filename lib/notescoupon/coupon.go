@@ -6,12 +6,20 @@ import (
 	"strings"
 )
 
+// Default is used when NOTES_COUPONS is empty, including production with no env.
+const Default = "ONKAR_50=*:50,ONKAR_100=*:100"
+
 // Off is the percent taken off the price. 100 means the file is free.
 //
 // NOTES_COUPONS is a comma list of CODE=scope[:off].
 // scope is * (or all) for every note, or a note id.
 // off defaults to 100. A bare CODE, with no equals, is 100% off every note.
+// Empty raw uses Default.
 func Off(raw, code, noteID string) (int, bool) {
+	raw = strings.TrimSpace(strings.Trim(raw, `"'`))
+	if raw == "" {
+		raw = Default
+	}
 	code = norm(code)
 	noteID = strings.TrimSpace(noteID)
 	if code == "" || noteID == "" {
