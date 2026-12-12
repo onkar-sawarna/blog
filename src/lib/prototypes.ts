@@ -1,6 +1,8 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import fallback from '../data/study-fallback.json' with { type: 'json' };
 import { STUDY_REPO } from './study-notes';
+import { loadRemote } from './study-remote';
 
 export const PROTOTYPES_REPO = STUDY_REPO;
 export const PROTOTYPES_TREE = `${STUDY_REPO}/tree/main/prototypes`;
@@ -99,47 +101,39 @@ async function fromLocalDir(): Promise<Prototype[] | null> {
   }
 }
 
-async function readmeFromGitHub(id: string): Promise<string | undefined> {
-  try {
-    const res = await fetch(
-      `https://raw.githubusercontent.com/onkar-sawarna/system-design-notes/main/prototypes/${id}/README.md`,
-      { headers: { 'User-Agent': 'onkarsawarna-blog' } },
-    );
-    if (!res.ok) return undefined;
-    return await res.text();
-  } catch {
-    return undefined;
+function idsFromPaths(paths: string[]) {
+  const ids = new Set<string>();
+  for (const path of paths) {
+    if (!path.startsWith(PREFIX)) continue;
+    const id = path.slice(PREFIX.length).split('/')[0];
+    if (!id || id.toLowerCase() === 'readme.md') continue;
+    ids.add(id);
   }
+  return [...ids].sort((a, b) => a.localeCompare(b, 'en'));
 }
 
-async function fromGitHub(): Promise<Prototype[] | null> {
-  try {
-    const res = await fetch(
-      'https://api.github.com/repos/onkar-sawarna/system-design-notes/git/trees/main?recursive=1',
-      { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'onkarsawarna-blog' } },
-    );
-    if (!res.ok) return null;
-    const data = (await res.json()) as { tree?: Array<{ path?: string; type?: string }> };
-    const ids = new Set<string>();
-    for (const node of data.tree ?? []) {
-      if (typeof node.path !== 'string' || !node.path.startsWith(PREFIX)) continue;
-      const rest = node.path.slice(PREFIX.length);
-      const id = rest.split('/')[0];
-      if (!id || id.toLowerCase() === 'readme.md') continue;
-      ids.add(id);
-    }
-    if (ids.size === 0) return null;
-    const sorted = [...ids].sort((a, b) => a.localeCompare(b, 'en'));
-    return await Promise.all(sorted.map(async (id) => itemFrom(id, await readmeFromGitHub(id))));
-  } catch {
-    return null;
-  }
+function fromFallback(): Prototype[] {
+  return [...fallback.prototypes]
+    .sort((a, b) => a.id.localeCompare(b.id, 'en'))
+    .map((item) => itemFrom(item.id, item.readme || undefined));
 }
 
-export async function loadPrototypes(): Promise<{ items: Prototype[]; source: 'local' | 'github' | 'none' }> {
+export async function loadPrototypes(): Promise<{ items: Prototype[]; source: 'local' | 'github' | 'fallback' | 'none' }> {
   const local = await fromLocalDir();
   if (local) return { items: local, source: 'local' };
-  const remote = await fromGitHub();
-  if (remote) return { items: remote, source: 'github' };
+
+  const remote = await loadRemote();
+  if (remote) {
+    const ids = idsFromPaths(remote.paths);
+    if (ids.length > 0) {
+      const items = await Promise.all(
+        ids.map(async (id) => itemFrom(id, await remote.text(`${PREFIX}${id}/README.md`))),
+      );
+      return { items, source: 'github' };
+    }
+  }
+
+  const items = fromFallback();
+  if (items.length > 0) return { items, source: 'fallback' };
   return { items: [], source: 'none' };
 }

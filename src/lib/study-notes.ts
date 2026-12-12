@@ -1,10 +1,9 @@
 import { readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import fallback from '../data/study-fallback.json' with { type: 'json' };
+import { loadRemote } from './study-remote';
 
 export const STUDY_REPO = 'https://github.com/onkar-sawarna/system-design-notes';
-const STUDY_TREE =
-  'https://api.github.com/repos/onkar-sawarna/system-design-notes/git/trees/main?recursive=1';
-
 const FOLDER_ORDER = [
   'prerequisites',
   'concurrency',
@@ -103,26 +102,21 @@ async function fromLocalDir(): Promise<string[] | null> {
   }
 }
 
-async function fromGitHub(): Promise<string[] | null> {
-  try {
-    const res = await fetch(STUDY_TREE, {
-      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'onkarsawarna-blog' },
-    });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { tree?: Array<{ path?: string; type?: string }> };
-    const paths = (data.tree ?? [])
-      .filter((n) => n.type === 'blob' && typeof n.path === 'string' && n.path.endsWith('.md'))
-      .map((n) => n.path as string);
-    return paths.length ? paths : null;
-  } catch {
-    return null;
-  }
+function notePaths(paths: string[]) {
+  return paths.filter((path) => path.toLowerCase().endsWith('.md'));
 }
 
-export async function loadStudyNotes(): Promise<{ folders: StudyFolder[]; source: 'local' | 'github' | 'none' }> {
+export async function loadStudyNotes(): Promise<{ folders: StudyFolder[]; source: 'local' | 'github' | 'fallback' | 'none' }> {
   const local = await fromLocalDir();
   if (local) return { folders: groupPaths(local), source: 'local' };
-  const remote = await fromGitHub();
-  if (remote) return { folders: groupPaths(remote), source: 'github' };
+
+  const remote = await loadRemote();
+  if (remote) {
+    const folders = groupPaths(notePaths(remote.paths));
+    if (folders.length > 0) return { folders, source: 'github' };
+  }
+
+  const folders = groupPaths(notePaths(fallback.notes));
+  if (folders.length > 0) return { folders, source: 'fallback' };
   return { folders: [], source: 'none' };
 }
