@@ -24,6 +24,11 @@ const posts = (await getCollection('blog', ({ data }) => !data.draft))
       ))}
     </ul>
     <p class="all"><a href="/">All writing</a></p>
+    <p class="elsewhere">
+      <a href="/play">Play</a>
+      <a href="/study">Study</a>
+      <a href="/notes">Notes</a>
+    </p>
   </section>
 </BaseLayout>
 
@@ -75,6 +80,25 @@ const posts = (await getCollection('blog', ({ data }) => !data.draft))
     border-bottom: 1px solid var(--rule);
   }
   .all a:hover {
+    color: var(--accent-warm);
+    border-bottom-color: var(--accent-warm);
+  }
+  .elsewhere {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem 1.15rem;
+    margin: 1.1rem 0 0;
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .elsewhere a {
+    color: var(--ink-soft);
+    text-decoration: none;
+    border-bottom: 1px solid var(--rule);
+  }
+  .elsewhere a:hover {
     color: var(--accent-warm);
     border-bottom-color: var(--accent-warm);
   }

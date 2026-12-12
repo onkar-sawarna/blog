@@ -125,6 +125,8 @@ The partition is the log. The key decides whose events stay in sequence. A group
 
 I still pick a key so coarse that one lane burns while two idle. I still add a fourth process and treat the idle one as a Kafka bug.
 
+The board for this sale is [three lanes](/prototypes/three-lanes). Same checkouts, and you pick the lane.
+
 The other half of this checkout is what happens when search and the counter share a queue instead of a log. I wrote that [separately](/blog/sns-sqs-vs-kafka/).
 
 If this is useful, wrong, or incomplete, write to me.
