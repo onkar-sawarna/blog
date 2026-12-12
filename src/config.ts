@@ -2,10 +2,10 @@
 
 export const SITE = {
   title: 'Onkar Sawarna',
-  tagline: 'engineering, networking, observability, and distributed systems',
+  tagline: 'observability, AI, networking, and system design',
   author: 'Onkar Sawarna',
   description:
-    'Software engineer at Acceldata. Notes on observability, networking, and distributed systems.',
+    'Software engineer. Notes on systems, networking, and how production actually behaves.',
   // Set this to your real domain before deploying — RSS and sitemap use it.
   url: 'https://www.onkarsawarna.dev',
   resume: '/resume.pdf',
